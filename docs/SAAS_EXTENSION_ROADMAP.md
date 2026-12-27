@@ -22,9 +22,10 @@ rewrite.
 | 5 | Continuous Application Discovery (architecture diffing, targeted retest) | Not started | planned: `db/appgraph_diff.go` + new scheduler trigger |
 | 6 | Distributed Evidence & Knowledge Engine (dedup, correlation, confidence scoring, object storage) | Partial (local evidence store + knowledge base already exist) | planned: `evidence/s3store.go`, confidence scoring |
 | 7 | Enterprise Scale & Resource Management (autoscaling, partitioning, domain budgets) | Partial (OTel, sandboxing, checkpointing already exist) | planned: `server/autoscale.go`, partition migrations |
-| 8 | Bug bounty platform integration (HackerOne first) | **Shipped (first cut)** | `bounty/` package, `skills/hackerone/SKILL.md` |
-| 9 | Guided vulnerability-research wizard (step-by-step UX through scoping -> discovery -> testing -> evidence -> report/submission) | Planned (requested, not yet started) | `web/` (new wizard flow) |
-| 10 | Graphical schema representation of a research run (visualize the application/attack graph and the wizard's own step graph) | Planned (requested, not yet started) | `web/` (graph view), reusing `db/appgraph.go` as its data source once built out |
+| 8 | Bug bounty platform integration (HackerOne first) | **Shipped**, incl. server + UI | `bounty/`, `server/sync_bounty.go`, `web/.../function/bounty/page.tsx`, `skills/hackerone/SKILL.md` |
+| 9 | Guided vulnerability-research wizard (step-by-step UX through scoping -> discovery -> testing -> evidence -> report/submission) | **Shipped (first cut)** — interview-style intake -> auto-built scope + goal -> launch -> live graph | `web/.../function/wizard/page.tsx` |
+| 10 | Graphical schema representation of a research run (visualize the application/attack graph and the wizard's own step graph) | **Shipped for the live-run view** (reuses the existing exploration-graph component, embedded in the wizard's last step) | `web/src/components/exploration-graph.tsx` (pre-existing, React Flow); not yet reused for `db/appgraph.go`'s own graph |
+| 3 (gap) | TenantIsolation agent tool | **Shipped** | `agent/tenant_isolation.go` |
 
 ## What shipped in this pass
 
@@ -52,46 +53,34 @@ rewrite.
 
 ## Explicitly NOT done yet (do not assume otherwise)
 
-- The `bounty/` package is **not wired into the HTTP API or UI** yet (no
-  `server/sync_bounty.go`, no `/api/sync/hackerone/*` routes, no web page).
-  It is usable today from Go code (e.g. a one-off script or a new agent
-  tool), but an operator cannot yet click a button in the ARTEX UI to pull a
-  HackerOne program's scope or submit a report. That wiring is the very next
-  step, following the `server/sync_scopesentry.go` pattern already in the
-  codebase.
-- No Go toolchain was available in the environment this was written in, so
-  **none of this was compiled or run** — only written against this repo's
-  actual existing signatures and conventions, read directly from source. Run
-  `go build ./... && go test ./db/... ./bounty/...` (the `db` tests need a
-  reachable Postgres; `SkipPGUnavailable` will skip them otherwise, `bounty`
-  tests are self-contained with `httptest`) before relying on this in
-  production, and expect to fix any small signature mismatches this review
-  missed.
+- The wizard (item 9) does not add a "Submit to HackerOne" button into the
+  live run itself, and the bounty page (item 8) still has no action button
+  inside the findings table (`findings-table.tsx`) — both still point the
+  operator at the Findings page's own report-state menu.
+- The wizard's live graph (item 10) is the task's **exploration graph**
+  (goal/intent/fact/finding/digest) via the pre-existing
+  `exploration-graph.tsx` component — it does not yet visualize
+  `db/appgraph.go`'s own Application Intelligence graph (item 1), because
+  nothing populates that graph with real data yet (see next point).
 - Items 2, 4, 5, 6 (object storage), 7 are still just gaps identified, not
-  built.
-- The guided research wizard (item 9) and its graphical schema view (item
-  10) are **recorded here per your request but intentionally not started**
-  — you asked for them to come after the rest of the extension work, and for
-  the schema visualization to be added to both the wizard and to "badanie"
-  (the research/investigation view). When that work starts, the natural data
-  source for the graphical view is `db.AppGraph().Overview/NodesByKind/
-  EdgesFrom` (item 1) rendered as a node-link diagram, with the wizard's own
-  step sequence drawn as a second, simpler linear graph layered on top.
+  built. Item 1 has a store but no ingestion tool feeding it yet, so it
+  holds no data in a real deployment.
+- Everything in this repo (Go backend and the `web/` frontend) has now been
+  built and tested with real toolchains in this environment (Go 1.27.5,
+  Node 26.13.0/npm 11.20.0) — `go build ./...`, `go vet ./...`, the
+  package-specific `go test` runs, `npx tsc --noEmit`, `npx biome
+  check/lint`, and a full `npm run build` all passed. This removes the
+  earlier "none of this was compiled" caveat from this doc's first pass.
 
 ## Suggested build order from here
 
-1. Wire `bounty/` into `server/` + a minimal UI page (closes the loop on
-   item 8, mirrors `sync_scopesentry.go`).
-2. `agent/tenant_isolation.go` (item 3's gap) — highest-value next step per
-   the original plan's own "Authorization/Tenant Isolation as an independent
-   engine" recommendation, and the most natural showcase for the new app
-   graph's `Tenant`/`BELONGS_TO` nodes/edges.
-3. Ingestion tools that populate the app graph from OpenAPI/GraphQL
-   introspection/HAR (item 1 continued) — without real ingestion the graph
-   stays empty no matter how good the store is.
-4. The guided wizard (item 9) and graph visualization (item 10), once there
-   is enough real app-graph and finding data for the visualization to be
-   worth looking at.
-5. Items 2, 4, 5, 6, 7 in the priority order the original plan gave:
+1. Wire a "Submit to HackerOne" action into `findings-table.tsx` directly
+   (closes the loop item 8's own TODO left it with).
+2. Ingestion tools that populate the Application Intelligence graph from
+   OpenAPI/GraphQL introspection/HAR (item 1 continued) — without real
+   ingestion the graph stays empty no matter how good the store is; once it
+   has data, extend the wizard's live view (item 10) to show it alongside
+   the exploration graph.
+3. Items 2, 4, 5, 6, 7 in the priority order the original plan gave:
    Application Intelligence -> SaaS Security Testing -> Distributed
    Intelligence -> Continuous Security -> Enterprise Infrastructure.

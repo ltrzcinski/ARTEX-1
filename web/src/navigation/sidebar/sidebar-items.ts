@@ -23,6 +23,7 @@ import {
   Sparkles,
   Target,
   Terminal,
+  Wand2,
   Wrench,
 } from "lucide-react";
 
@@ -79,6 +80,7 @@ export const sidebarItems: NavGroup[] = [
     id: 2,
     label: t("Engagements"),
     items: [
+      { id: "wizard", title: t("Guided Assessment"), url: "/function/wizard", icon: Wand2 },
       { id: "tasks", title: t("Tasks"), url: "/function/tasks", icon: Target },
       { id: "findings", title: t("Findings"), url: "/function/findings", icon: Bug },
       { id: "assets", title: t("Assets"), url: "/function/assets", icon: Network },
