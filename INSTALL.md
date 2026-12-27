@@ -39,6 +39,19 @@ cd ARTEX
 Choose **1) all-Docker**. The script creates `.env`, starts the stack and prints the URL. It can
 also install Docker on supported Linux distributions.
 
+**On Windows**, run `install.ps1` instead (double-click `install.bat` next to it, or run
+`.\install.ps1` from PowerShell). `install.sh` is itself already Windows-aware (it resolves the
+Docker Desktop named-pipe socket and layers `docker-compose.desktop.yml` automatically, see
+"Docker Desktop on Windows and macOS" below) - `install.ps1` only checks that Docker Desktop is
+installed and running, finds a bash to run `install.sh` in (Git Bash, falling back to WSL2), and
+hands off to it. Install one of Git for Windows or WSL2 first if you have neither:
+
+```powershell
+git clone https://github.com/BaaRai/ARTEX.git
+cd ARTEX
+.\install.ps1
+```
+
 Open <http://localhost:8787>. On the first visit, `/setup` asks for the one-time setup token printed
 at startup:
 
