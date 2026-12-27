@@ -1253,6 +1253,12 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "DELETE /api/companies/{id}", perm.Authenticated, s.deleteCompany)
 	s.handle(mux, "POST /api/companies/{id}/scope", perm.Authenticated, s.addCompanyScope)
 	s.handle(mux, "POST /api/companies/reattribute", perm.Authenticated, s.reattribute)
+	// bug bounty platform integration (HackerOne first) — see sync_bounty.go
+	s.handle(mux, "GET /api/companies/{id}/bounty/credentials", perm.Authenticated, s.bountyListCredentials)
+	s.handle(mux, "POST /api/companies/{id}/bounty/credentials", perm.Authenticated, s.bountySaveCredentials)
+	s.handle(mux, "DELETE /api/companies/{id}/bounty/credentials/{credID}", perm.Authenticated, s.bountyDeleteCredentials)
+	s.handle(mux, "GET /api/companies/{id}/bounty/scope", perm.Authenticated, s.bountyScopePull)
+	s.handle(mux, "POST /api/companies/{id}/bounty/scope/import", perm.Authenticated, s.bountyScopeImport)
 
 	s.handle(mux, "GET /api/exploration/frontier", perm.Authenticated, s.frontier)
 	s.handle(mux, "GET /api/exploration/findings", perm.Authenticated, s.findings)
@@ -1271,6 +1277,7 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "POST /api/exploration/findings/bulk-status", perm.Authenticated, s.bulkPatchFindingStatus)
 	s.handle(mux, "POST /api/exploration/findings/bulk-report-state", perm.Authenticated, s.bulkPatchFindingReportState)
 	s.handle(mux, "DELETE /api/exploration/findings/{id}", perm.Authenticated, s.deleteFinding)
+	s.handle(mux, "POST /api/exploration/findings/{id}/bounty/submit", perm.Authenticated, s.bountySubmitFinding)
 	s.handle(mux, "GET /api/exploration/intents", perm.Authenticated, s.intents)
 	s.handle(mux, "GET /api/exploration/graph", perm.Authenticated, s.explorationGraph)
 	s.handle(mux, "GET /api/exploration/nodes", perm.Authenticated, s.explorationNodes)
