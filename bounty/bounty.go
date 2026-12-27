@@ -29,11 +29,11 @@ import (
 // ScopeAsset is one asset line from a program's policy.
 type ScopeAsset struct {
 	AssetType             string `json:"asset_type"`
-	AssetIdentifier        string `json:"asset_identifier"`
+	AssetIdentifier       string `json:"asset_identifier"`
 	EligibleForSubmission bool   `json:"eligible_for_submission"`
-	EligibleForBounty      bool   `json:"eligible_for_bounty"`
-	Instruction            string `json:"instruction,omitempty"`
-	MaxSeverity            string `json:"max_severity,omitempty"`
+	EligibleForBounty     bool   `json:"eligible_for_bounty"`
+	Instruction           string `json:"instruction,omitempty"`
+	MaxSeverity           string `json:"max_severity,omitempty"`
 }
 
 // ProgramScope is a snapshot of one program's policy, split into what a
@@ -76,32 +76,65 @@ type Platform interface {
 	SubmitReport(ctx context.Context, sub ReportSubmission) (SubmissionResult, error)
 }
 
-// InScopeAsset reports whether identifier matches one of scope's eligible
+// InScopeAsset reports whether identifier is covered by scope's eligible
 // assets (exact match, or suffix match for a wildcard asset_identifier such
-// as "*.example.com"). It never consults OutOfScope: a platform that forgot
-// to mark something out of scope is not this function's problem to guess
-// around, only InScope entries can make this true.
+// as "*.example.com"), while a more specific exclusion always wins over a
+// broader wildcard inclusion: a program that grants "*.example.com" but
+// separately lists "internal.example.com" as out of scope (in OutOfScope,
+// or as an ineligible entry even if it ended up in InScope) must never have
+// that subdomain reported in scope just because it also matches the
+// wildcard. Ties go to the exclusion, not the inclusion - when in doubt,
+// this returns false.
 func (s ProgramScope) InScopeAsset(identifier string) bool {
-	for _, a := range s.InScope {
-		if !a.EligibleForSubmission {
-			continue
+	includedSpecificity := -1
+	excludedSpecificity := -1
+
+	consider := func(a ScopeAsset) {
+		spec := assetMatchSpecificity(a.AssetIdentifier, identifier)
+		if spec < 0 {
+			return
 		}
-		if matchAssetIdentifier(a.AssetIdentifier, identifier) {
-			return true
+		if a.EligibleForSubmission {
+			if spec > includedSpecificity {
+				includedSpecificity = spec
+			}
+			return
+		}
+		if spec > excludedSpecificity {
+			excludedSpecificity = spec
 		}
 	}
-	return false
+	for _, a := range s.InScope {
+		consider(a)
+	}
+	for _, a := range s.OutOfScope {
+		consider(a)
+	}
+
+	if excludedSpecificity < 0 {
+		return includedSpecificity >= 0
+	}
+	return includedSpecificity > excludedSpecificity
 }
 
-func matchAssetIdentifier(pattern, identifier string) bool {
+// assetMatchSpecificity reports how specifically pattern matches identifier:
+// 2 for an exact match, 1 for a wildcard ("*.example.com") suffix match,
+// -1 for no match at all. Used so an exact exclusion always outranks a
+// wildcard inclusion regardless of which slice (InScope/OutOfScope) either
+// ended up in.
+func assetMatchSpecificity(pattern, identifier string) int {
 	if pattern == identifier {
-		return true
+		return 2
 	}
 	if len(pattern) > 2 && pattern[0] == '*' && pattern[1] == '.' {
 		suffix := pattern[1:] // ".example.com"
 		if len(identifier) > len(suffix) && identifier[len(identifier)-len(suffix):] == suffix {
-			return true
+			return 1
 		}
 	}
-	return false
+	return -1
+}
+
+func matchAssetIdentifier(pattern, identifier string) bool {
+	return assetMatchSpecificity(pattern, identifier) >= 0
 }

@@ -70,8 +70,8 @@ const (
 // conventions is "inferred").
 const (
 	AppGraphObserved = "observed"
-	AppGraphInferred  = "inferred"
-	AppGraphReported  = "reported"
+	AppGraphInferred = "inferred"
+	AppGraphReported = "reported"
 )
 
 // ValidAppGraphNodeKind reports whether k is a known node kind.

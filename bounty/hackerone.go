@@ -29,9 +29,9 @@ type HackerOneClient struct {
 	baseURL     string
 	httpClient  *http.Client
 
-	mu      sync.Mutex
-	nextOK  time.Time // earliest time the next request may fire
-	minGap  time.Duration
+	mu     sync.Mutex
+	nextOK time.Time // earliest time the next request may fire
+	minGap time.Duration
 }
 
 // HackerOneOption configures a HackerOneClient.
@@ -103,6 +103,12 @@ type h1ListResponse[A any] struct {
 	} `json:"links"`
 }
 
+// h1SingleResponse wraps a JSON:API response whose top-level "data" is one
+// resource object rather than an array (e.g. POST /v1/reports).
+type h1SingleResponse[A any] struct {
+	Data h1Resource[A] `json:"data"`
+}
+
 // FetchScope retrieves every structured scope entry for a program and splits
 // it into InScope (eligible_for_submission == true) and OutOfScope
 // (everything else, including anything the API's shape changes enough that
@@ -129,7 +135,7 @@ func (c *HackerOneClient) FetchScope(ctx context.Context, programHandle string) 
 		for _, item := range page.Data {
 			asset := ScopeAsset{
 				AssetType:             item.Attributes.AssetType,
-				AssetIdentifier:        item.Attributes.AssetIdentifier,
+				AssetIdentifier:       item.Attributes.AssetIdentifier,
 				EligibleForSubmission: item.Attributes.EligibleForSubmission,
 				EligibleForBounty:     item.Attributes.EligibleForBounty,
 				Instruction:           item.Attributes.Instruction,
@@ -155,9 +161,9 @@ type h1ReportCreateAttrs struct {
 
 type h1ReportCreateRequest struct {
 	Data struct {
-		Type          string               `json:"type"`
-		Attributes    h1ReportCreateAttrs  `json:"attributes"`
-		Relationships map[string]any       `json:"relationships,omitempty"`
+		Type          string              `json:"type"`
+		Attributes    h1ReportCreateAttrs `json:"attributes"`
+		Relationships map[string]any      `json:"relationships,omitempty"`
 	} `json:"data"`
 }
 
@@ -197,12 +203,12 @@ func (c *HackerOneClient) SubmitReport(ctx context.Context, sub ReportSubmission
 		}
 	}
 
-	var resp h1Resource[h1ReportAttrs]
+	var resp h1SingleResponse[h1ReportAttrs]
 	url := c.baseURL + "/reports"
 	if err := c.do(ctx, http.MethodPost, url, req, &resp); err != nil {
 		return SubmissionResult{}, fmt.Errorf("bounty: submit report: %w", err)
 	}
-	return SubmissionResult{ExternalID: resp.ID, URL: resp.Attributes.URL}, nil
+	return SubmissionResult{ExternalID: resp.Data.ID, URL: resp.Data.Attributes.URL}, nil
 }
 
 // do issues one authenticated JSON:API request, pacing calls at least
