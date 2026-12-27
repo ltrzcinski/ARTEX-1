@@ -1,5 +1,6 @@
 import {
   Activity,
+  Award,
   Ban,
   BellRing,
   Bot,
@@ -82,6 +83,7 @@ export const sidebarItems: NavGroup[] = [
       { id: "findings", title: t("Findings"), url: "/function/findings", icon: Bug },
       { id: "assets", title: t("Assets"), url: "/function/assets", icon: Network },
       { id: "sync", title: t("Asset Sync"), url: "/function/sync", icon: FolderSync },
+      { id: "bounty", title: t("Bug Bounty"), url: "/function/bounty", icon: Award },
       { id: "workspace", title: t("Workspace"), url: "/function/workspace", icon: FolderOpen },
     ],
   },

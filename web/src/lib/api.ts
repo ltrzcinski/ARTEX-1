@@ -31,6 +31,11 @@ import type {
   Audit,
   BatchCategoryItem,
   BatchControlItem,
+  BountyCredential,
+  BountyCredentialInput,
+  BountyScope,
+  BountyScopeImportResult,
+  BountySubmitResult,
   ChatAttachment,
   ChatBridge,
   ChatBridgeIdentity,
@@ -818,6 +823,24 @@ export const api = {
       reason,
       reset: true,
     }),
+  // ---- bug bounty platform integration (HackerOne first) ----
+  bountyCredentials: (companyId: number) =>
+    get<BountyCredential[]>(`/companies/${companyId}/bounty/credentials`).then((r) => arr(r)),
+  saveBountyCredential: (companyId: number, input: BountyCredentialInput) =>
+    post<{ id: number; platform: string; program_handle: string }>(`/companies/${companyId}/bounty/credentials`, input),
+  deleteBountyCredential: (companyId: number, credId: number) =>
+    del<{ deleted: boolean }>(`/companies/${companyId}/bounty/credentials/${credId}`),
+  bountyScope: (companyId: number, program: string) =>
+    get<BountyScope>(`/companies/${companyId}/bounty/scope?program=${encodeURIComponent(program)}`),
+  importBountyScope: (companyId: number, programHandle: string, reason = "") =>
+    post<BountyScopeImportResult>(`/companies/${companyId}/bounty/scope/import`, {
+      program_handle: programHandle,
+      reason,
+    }),
+  submitBountyFinding: (
+    findingId: string,
+    body: { company_id: number; program_handle: string; asset_identifier: string; weakness_id?: number },
+  ) => post<BountySubmitResult>(`/exploration/findings/${findingId}/bounty/submit`, body),
   deleteCompany: (id: number, deleteAssets = false) =>
     http<{ deleted: number; assets_deleted: number }>(`/companies/${id}`, {
       method: "DELETE",

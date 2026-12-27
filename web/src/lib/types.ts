@@ -1625,6 +1625,55 @@ export type TaskCredential = TaskCredentialInput & {
   updated_at: string;
 };
 
+// Bug bounty platform integration (HackerOne first). A company-scoped
+// credential for one program; the API token is write-only (never returned
+// by GET, see server/sync_bounty.go's bountyListCredentials).
+export type BountyCredentialInput = {
+  platform?: string; // defaults to "hackerone" server-side
+  program_handle: string;
+  api_username: string;
+  api_token: string;
+};
+
+export type BountyCredential = {
+  id: number;
+  platform: string;
+  program_handle: string;
+  api_username: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type BountyScopeAsset = {
+  asset_type: string;
+  asset_identifier: string;
+  eligible_for_submission: boolean;
+  eligible_for_bounty: boolean;
+  instruction?: string;
+  max_severity?: string;
+};
+
+export type BountyScope = {
+  summary: string;
+  in_scope: BountyScopeAsset[];
+  out_of_scope: BountyScopeAsset[];
+  fetched_at: string;
+};
+
+export type BountyScopeImportResult = {
+  summary: string;
+  added: number;
+  skipped: number;
+  invalid: number;
+  errors: string[] | null;
+  out_of_scope_excluded: number;
+};
+
+export type BountySubmitResult = {
+  external_id: string;
+  url: string;
+};
+
 export interface AssetInterceptRule {
   id: number;
   enabled: boolean;
