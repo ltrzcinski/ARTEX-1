@@ -42,6 +42,43 @@ function Write-DieLine {
     exit 1
 }
 
+# Confirm-Action mirrors install.sh's ask() y/n prompts (default yes, like
+# install.sh's "Install Docker automatically? (y/n)"). Skipped entirely in
+# a non-interactive host (e.g. launched from a CI-like runner) by assuming
+# "no", so this never hangs waiting for input that will never come.
+function Confirm-Action {
+    param([string]$Prompt)
+    if ([System.Environment]::UserInteractive -eq $false) { return $false }
+    $answer = Read-Host "$Prompt (Y/n)"
+    return ($answer -eq "" -or $answer -match '^[Yy]')
+}
+
+# Refresh-PathFromEnvironment re-reads Machine+User PATH into this process,
+# so a winget install in this same run is usable without opening a new
+# shell (winget itself updates the registry; the current process's $env:Path
+# is a snapshot from when it started).
+function Refresh-PathFromEnvironment {
+    $machine = [System.Environment]::GetEnvironmentVariable("Path", "Machine")
+    $user = [System.Environment]::GetEnvironmentVariable("Path", "User")
+    $env:Path = @($machine, $user) -join ';'
+}
+
+$wingetCmd = Get-Command winget -ErrorAction SilentlyContinue
+
+# Install-WithWinget installs one winget package id, accepting the source/
+# package agreements non-interactively (winget itself still shows its own
+# installer UI for some packages, e.g. Docker Desktop's license screen -
+# that part cannot be skipped from here).
+function Install-WithWinget {
+    param([string]$Id, [string]$FriendlyName)
+    Write-InfoLine "Installing $FriendlyName via winget ($Id)..."
+    & winget install --id $Id -e --accept-source-agreements --accept-package-agreements
+    $ok = ($LASTEXITCODE -eq 0)
+    if ($ok) { Write-OkLine "$FriendlyName installed" } else { Write-WarnLine "$FriendlyName install via winget did not report success (exit $LASTEXITCODE)" }
+    Refresh-PathFromEnvironment
+    return $ok
+}
+
 Write-Host "=============================="
 Write-Host "  ARTEX Install (Windows)"
 Write-Host "=============================="
@@ -51,15 +88,29 @@ if (-not (Test-Path (Join-Path $scriptDir "install.sh"))) {
 }
 
 # ── 1) Docker Desktop ────────────────────────────────────────────────────
-# install.sh can install Docker itself on supported Linux distros, but on
-# Windows there is no silent/scriptable Docker Desktop install worth
-# automating (it needs an interactive installer and often a WSL2 restart),
-# so this just checks for it and points at the official installer.
+# install.sh installs Docker itself on supported Linux distros (ask() +
+# get.docker.com); this does the Windows equivalent with winget when it is
+# available (ships by default on Windows 10 1809+ and Windows 11). Docker
+# Desktop's own installer still needs a manual first launch (license
+# screen, WSL2 restart if it wasn't already enabled) - nothing can script
+# past that part, so the script stops there and asks for a rerun.
 $dockerCmd = Get-Command docker -ErrorAction SilentlyContinue
 if (-not $dockerCmd) {
     Write-WarnLine "Docker was not found on PATH."
+    if ($wingetCmd -and (Confirm-Action "Install Docker Desktop automatically via winget?")) {
+        Install-WithWinget -Id "Docker.DockerDesktop" -FriendlyName "Docker Desktop" | Out-Null
+        Write-Host ""
+        Write-Host "Docker Desktop is installed but not started yet. Now:"
+        Write-Host "  1) Launch Docker Desktop from the Start menu."
+        Write-Host "  2) Accept its license/subscription screen if shown."
+        Write-Host "  3) If it asks to enable WSL2, accept and restart Windows when prompted."
+        Write-Host "  4) Wait until Docker Desktop shows 'Engine running'."
+        Write-Host ""
+        Write-DieLine "rerun this script once Docker Desktop is running"
+    }
     Write-Host ""
-    Write-Host "Install Docker Desktop first: https://www.docker.com/products/docker-desktop/"
+    if (-not $wingetCmd) { Write-WarnLine "winget was not found, so Docker Desktop cannot be installed automatically." }
+    Write-Host "Install Docker Desktop yourself: https://www.docker.com/products/docker-desktop/"
     Write-Host "It will offer to enable WSL2 if needed - accept that and restart when asked."
     Write-Host ""
     Write-DieLine "rerun this script after installing Docker Desktop and signing back in"
@@ -113,6 +164,15 @@ function ConvertTo-WslPath {
 $gitBash = Find-GitBash
 $wsl = Get-Command wsl.exe -ErrorAction SilentlyContinue
 
+if (-not $gitBash -and -not $wsl -and $wingetCmd -and (Confirm-Action "Neither Git Bash nor WSL2 was found. Install Git for Windows automatically via winget?")) {
+    Install-WithWinget -Id "Git.Git" -FriendlyName "Git for Windows" | Out-Null
+    $gitBash = Find-GitBash
+    if (-not $gitBash) {
+        Write-WarnLine "Git for Windows was installed, but bash.exe could not be found yet in this session."
+        Write-DieLine "close this window, reopen it (so PATH picks up the new install), and rerun install.bat"
+    }
+}
+
 if ($gitBash) {
     Write-OkLine "Using Git Bash: $gitBash"
     Write-Host ""
@@ -132,6 +192,7 @@ if ($wsl) {
 
 Write-WarnLine "Neither Git Bash nor WSL2 was found."
 Write-Host ""
+if (-not $wingetCmd) { Write-WarnLine "winget was not found, so neither could be installed automatically." }
 Write-Host "install.sh needs a bash shell to run in. Install ONE of the following, then rerun this script:"
 Write-Host "  - Git for Windows (includes Git Bash): https://git-scm.com/download/win"
 Write-Host "  - WSL2: open PowerShell as Administrator and run 'wsl --install', then restart Windows"
